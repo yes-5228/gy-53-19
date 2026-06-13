@@ -107,19 +107,18 @@ onMounted(loadData);
               日间 {{ quote.day_rate }}元/小时 ({{ quote.night_end }}-{{ quote.night_start }})，
               夜间 {{ quote.night_rate }}元/小时 ({{ quote.night_start }}-{{ quote.night_end }})
             </p>
-            <p class="rate-detail">
-              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时 = ¥{{ quote.day_amount }}</span>
-              <span v-if="quote.day_hours > 0 && quote.night_hours > 0">，</span>
-              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时 = ¥{{ quote.night_amount }}</span>
-              <span>（含免费 {{ quote.free_minutes }} 分钟）</span>
-            </p>
-            <p class="rate-total-check">
-              明细合计：¥{{ Number(quote.day_amount) + Number(quote.night_amount) }}
-              <span v-if="Math.abs((Number(quote.day_amount) + Number(quote.night_amount)) - quote.amount) > 0.01" class="error-text">
-                ≠ 总额 ¥{{ quote.amount }} ✗
+            <p class="rate-note">含免费 {{ quote.free_minutes }} 分钟</p>
+          </div>
+          <div v-if="quote.daily_details && quote.daily_details.length > 0" class="daily-breakdown">
+            <div v-for="day in quote.daily_details" :key="day.date" class="daily-row">
+              <span class="daily-date">{{ day.date }}</span>
+              <span class="daily-items">
+                <span v-if="day.day_hours > 0">白天 {{ day.day_hours }}h = ¥{{ day.day_amount }}</span>
+                <span v-if="day.day_hours > 0 && day.night_hours > 0"> / </span>
+                <span v-if="day.night_hours > 0">夜间 {{ day.night_hours }}h = ¥{{ day.night_amount }}</span>
               </span>
-              <span v-else class="verify-check-pass"> = 总额 ¥{{ quote.amount }} ✓</span>
-            </p>
+              <span class="daily-total">¥{{ day.day_total }}<span v-if="day.capped" class="cap-tag">封顶</span></span>
+            </div>
           </div>
         </div>
       </form>
@@ -137,38 +136,44 @@ onMounted(loadData);
           <span>{{ settlement.duration_hours }} 小时</span>
         </div>
         <div class="settlement-row">
-          <span>日间费率</span>
-          <span>{{ settlement.day_rate }}元/小时 ({{ settlement.night_end }}-{{ settlement.night_start }})</span>
-        </div>
-        <div class="settlement-row">
-          <span>日间计费</span>
-          <span>{{ settlement.day_hours }} 小时 = ¥{{ settlement.day_amount }}</span>
-        </div>
-        <div class="settlement-row">
-          <span>夜间费率</span>
-          <span>{{ settlement.night_rate }}元/小时 ({{ settlement.night_start }}-{{ settlement.night_end }})</span>
-        </div>
-        <div class="settlement-row">
-          <span>夜间计费</span>
-          <span>{{ settlement.night_hours }} 小时 = ¥{{ settlement.night_amount }}</span>
+          <span>费率说明</span>
+          <span>日间 {{ settlement.day_rate }}元/h ({{ settlement.night_end }}-{{ settlement.night_start }}) / 夜间 {{ settlement.night_rate }}元/h ({{ settlement.night_start }}-{{ settlement.night_end }})</span>
         </div>
         <div class="settlement-row">
           <span>免费时长</span>
           <span>{{ settlement.free_minutes }} 分钟</span>
         </div>
-        <div class="settlement-row">
-          <span>明细合计校验</span>
-          <span>
-            ¥{{ settlement.day_amount }} + ¥{{ settlement.night_amount }} = ¥{{ Number(settlement.day_amount) + Number(settlement.night_amount) }}
-            <span v-if="Math.abs((Number(settlement.day_amount) + Number(settlement.night_amount)) - settlement.amount) > 0.01" class="error-text">
-              ≠ ¥{{ settlement.amount }} ✗
+
+        <div v-if="settlement.daily_details && settlement.daily_details.length > 0" class="daily-settlement">
+          <div class="daily-header">
+            <span>日期</span>
+            <span>明细</span>
+            <span>当日合计</span>
+          </div>
+          <div v-for="day in settlement.daily_details" :key="day.date" class="daily-row-settle">
+            <span class="daily-date">{{ day.date }}</span>
+            <span class="daily-items">
+              <span v-if="day.day_hours > 0">白天 {{ day.day_hours }}小时 × {{ settlement.day_rate }}元 = ¥{{ day.day_amount }}</span>
+              <span v-if="day.day_hours > 0 && day.night_hours > 0"><br /></span>
+              <span v-if="day.night_hours > 0">夜间 {{ day.night_hours }}小时 × {{ settlement.night_rate }}元 = ¥{{ day.night_amount }}</span>
             </span>
-            <span v-else class="verify-check-pass"> = ¥{{ settlement.amount }} ✓</span>
+            <span class="daily-total-settle">
+              ¥{{ day.day_total }}
+              <span v-if="day.capped" class="cap-tag">已封顶¥{{ settlement.day_rate > settlement.night_rate ? 80 : 80 }}/日</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="settlement-row settlement-sum">
+          <span>各日合计</span>
+          <span>
+            白天共 {{ settlement.day_hours }} 小时 ¥{{ settlement.day_amount }} + 夜间共 {{ settlement.night_hours }} 小时 ¥{{ settlement.night_amount }} = ¥{{ settlement.amount }}
           </span>
         </div>
+
         <div class="settlement-row" :class="{ 'verify-pass': settlement.amount === settlement.preCalcAmount, 'verify-fail': settlement.amount !== settlement.preCalcAmount }">
           <span>金额核验</span>
-          <span>{{ settlement.amount === settlement.preCalcAmount ? '试算与结算一致 ✓' : `试算 ¥{{ settlement.preCalcAmount }} ≠ 结算 ¥{{ settlement.amount }} ✗` }}</span>
+          <span>{{ settlement.amount === settlement.preCalcAmount ? '试算与结算一致 ✓' : '不一致 ✗' }}</span>
         </div>
       </div>
     </section>
