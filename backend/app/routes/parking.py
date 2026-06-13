@@ -98,4 +98,6 @@ def close_order(order_id):
     result["night_start"] = bill["night_start"]
     result["night_end"] = bill["night_end"]
     result["free_minutes"] = bill["free_minutes"]
+    result["day_amount"] = bill["day_amount"]
+    result["night_amount"] = bill["night_amount"]
     return result

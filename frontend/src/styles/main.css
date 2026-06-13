@@ -403,6 +403,21 @@ th {
   color: #a13724;
 }
 
+.verify-check-pass {
+  color: #146346;
+  font-weight: 600;
+}
+
+.rate-total-check {
+  background: #f0f7f3;
+  border-radius: 6px;
+  color: #135d47;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 10px;
+}
+
 .error-text {
   color: #a13724;
 }

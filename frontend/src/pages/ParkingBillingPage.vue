@@ -12,17 +12,23 @@ const entryForm = reactive({
   plate_number: "",
   space_code: "",
 });
+
+function toLocalISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${y}-${m}-${d}T${hh}:${mm}`;
+}
+
 const calcForm = reactive({
-  entry_time: new Date(Date.now() - 90 * 60 * 1000).toISOString().slice(0, 16),
-  exit_time: new Date().toISOString().slice(0, 16),
+  entry_time: toLocalISO(new Date(Date.now() - 90 * 60 * 1000)),
+  exit_time: toLocalISO(new Date()),
 });
 
 const freeSpaces = computed(() => spaces.value.filter((space) => ["free", "reserved"].includes(space.status)));
 const parkingOrders = computed(() => orders.value.filter((order) => order.status === "parking"));
-
-function formatLocalTime(date) {
-  return date.toISOString().slice(0, 16);
-}
 
 async function loadData() {
   const [spaceData, orderData] = await Promise.all([parkingApi.getSpaces(), parkingApi.getOrders()]);
@@ -51,7 +57,7 @@ async function calculate() {
 
 async function closeOrder(order) {
   settlement.value = null;
-  const exitTime = formatLocalTime(new Date());
+  const exitTime = toLocalISO(new Date());
   const preCalc = await parkingApi.calculate({ entry_time: order.entry_time, exit_time: exitTime });
   const result = await parkingApi.exit(order.id, { exit_time: exitTime });
   settlement.value = { ...result, preCalcAmount: preCalc.amount };
@@ -101,11 +107,18 @@ onMounted(loadData);
               日间 {{ quote.day_rate }}元/小时 ({{ quote.night_end }}-{{ quote.night_start }})，
               夜间 {{ quote.night_rate }}元/小时 ({{ quote.night_start }}-{{ quote.night_end }})
             </p>
-            <p class="rate-detail" v-if="quote.day_hours > 0 || quote.night_hours > 0">
-              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时 × {{ quote.day_rate }}元</span>
+            <p class="rate-detail">
+              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时 = ¥{{ quote.day_amount }}</span>
               <span v-if="quote.day_hours > 0 && quote.night_hours > 0">，</span>
-              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时 × {{ quote.night_rate }}元</span>
+              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时 = ¥{{ quote.night_amount }}</span>
               <span>（含免费 {{ quote.free_minutes }} 分钟）</span>
+            </p>
+            <p class="rate-total-check">
+              明细合计：¥{{ Number(quote.day_amount) + Number(quote.night_amount) }}
+              <span v-if="Math.abs((Number(quote.day_amount) + Number(quote.night_amount)) - quote.amount) > 0.01" class="error-text">
+                ≠ 总额 ¥{{ quote.amount }} ✗
+              </span>
+              <span v-else class="verify-check-pass"> = 总额 ¥{{ quote.amount }} ✓</span>
             </p>
           </div>
         </div>
@@ -129,7 +142,7 @@ onMounted(loadData);
         </div>
         <div class="settlement-row">
           <span>日间计费</span>
-          <span>{{ settlement.day_hours }} 小时 × {{ settlement.day_rate }}元 = ¥{{ settlement.day_hours * settlement.day_rate }}</span>
+          <span>{{ settlement.day_hours }} 小时 = ¥{{ settlement.day_amount }}</span>
         </div>
         <div class="settlement-row">
           <span>夜间费率</span>
@@ -137,15 +150,25 @@ onMounted(loadData);
         </div>
         <div class="settlement-row">
           <span>夜间计费</span>
-          <span>{{ settlement.night_hours }} 小时 × {{ settlement.night_rate }}元 = ¥{{ settlement.night_hours * settlement.night_rate }}</span>
+          <span>{{ settlement.night_hours }} 小时 = ¥{{ settlement.night_amount }}</span>
         </div>
         <div class="settlement-row">
           <span>免费时长</span>
           <span>{{ settlement.free_minutes }} 分钟</span>
         </div>
+        <div class="settlement-row">
+          <span>明细合计校验</span>
+          <span>
+            ¥{{ settlement.day_amount }} + ¥{{ settlement.night_amount }} = ¥{{ Number(settlement.day_amount) + Number(settlement.night_amount) }}
+            <span v-if="Math.abs((Number(settlement.day_amount) + Number(settlement.night_amount)) - settlement.amount) > 0.01" class="error-text">
+              ≠ ¥{{ settlement.amount }} ✗
+            </span>
+            <span v-else class="verify-check-pass"> = ¥{{ settlement.amount }} ✓</span>
+          </span>
+        </div>
         <div class="settlement-row" :class="{ 'verify-pass': settlement.amount === settlement.preCalcAmount, 'verify-fail': settlement.amount !== settlement.preCalcAmount }">
           <span>金额核验</span>
-          <span>{{ settlement.amount === settlement.preCalcAmount ? '试算与结算一致 ✓' : `试算 ¥${settlement.preCalcAmount} ≠ 结算 ¥${settlement.amount} ✗` }}</span>
+          <span>{{ settlement.amount === settlement.preCalcAmount ? '试算与结算一致 ✓' : `试算 ¥{{ settlement.preCalcAmount }} ≠ 结算 ¥{{ settlement.amount }} ✗` }}</span>
         </div>
       </div>
     </section>
