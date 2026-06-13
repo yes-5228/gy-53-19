@@ -79,7 +79,21 @@ onMounted(loadData);
         <label>入场时间<input v-model="calcForm.entry_time" type="datetime-local" required /></label>
         <label>离场时间<input v-model="calcForm.exit_time" type="datetime-local" required /></label>
         <button class="secondary-button" type="submit">计算费用</button>
-        <p v-if="quote" class="quote-text">停车 {{ quote.duration_hours }} 小时，应收 ¥{{ quote.amount }}</p>
+        <div v-if="quote" class="quote-panel">
+          <p class="quote-text">停车 {{ quote.duration_hours }} 小时，应收 <strong>¥{{ quote.amount }}</strong></p>
+          <div class="rate-info">
+            <p class="rate-note">
+              日间 {{ quote.day_rate }}元/小时 ({{ quote.night_end }}-{{ quote.night_start }})，
+              夜间 {{ quote.night_rate }}元/小时 ({{ quote.night_start }}-{{ quote.night_end }})
+            </p>
+            <p class="rate-detail" v-if="quote.day_hours > 0 || quote.night_hours > 0">
+              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时</span>
+              <span v-if="quote.day_hours > 0 && quote.night_hours > 0">，</span>
+              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时</span>
+              <span>（含免费 {{ quote.free_minutes }} 分钟）</span>
+            </p>
+          </div>
+        </div>
       </form>
     </div>
 

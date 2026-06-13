@@ -302,6 +302,11 @@ th {
   font-size: 13px;
 }
 
+.quote-panel {
+  display: grid;
+  gap: 10px;
+}
+
 .quote-text {
   background: #eef7f3;
   border-radius: 8px;
@@ -309,6 +314,27 @@ th {
   font-weight: 800;
   margin: 0;
   padding: 12px;
+}
+
+.rate-info {
+  display: grid;
+  gap: 6px;
+}
+
+.rate-note {
+  color: #52645d;
+  font-size: 13px;
+  margin: 0;
+}
+
+.rate-detail {
+  background: #fff8e8;
+  border-radius: 6px;
+  color: #7a5a00;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 10px;
 }
 
 .error-text {
