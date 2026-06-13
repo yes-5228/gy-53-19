@@ -9,8 +9,14 @@ NIGHT_START_HOUR = 22
 NIGHT_END_HOUR = 8
 
 
-def parse_datetime(value):
+def normalize_datetime(value):
+    if isinstance(value, datetime):
+        return value
     return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+
+
+def format_datetime(dt):
+    return dt.isoformat(timespec="minutes")
 
 
 def is_night_hour(hour):
@@ -22,8 +28,8 @@ def get_hourly_rate(dt):
 
 
 def calculate_fee(entry_time, exit_time):
-    started_at = parse_datetime(entry_time)
-    ended_at = parse_datetime(exit_time)
+    started_at = normalize_datetime(entry_time)
+    ended_at = normalize_datetime(exit_time)
     total_minutes = max(0, (ended_at - started_at).total_seconds() / 60)
 
     if total_minutes <= FREE_MINUTES:
@@ -47,7 +53,6 @@ def calculate_fee(entry_time, exit_time):
     night_hours_count = 0
     amount = 0.0
     day_amount = 0.0
-    current_day_start = billing_start.replace(hour=0, minute=0, second=0, microsecond=0)
 
     current = billing_start
     hours_remaining = billable_hours
@@ -69,7 +74,6 @@ def calculate_fee(entry_time, exit_time):
                 day_amount = DAILY_CAP
             amount += day_amount
             day_amount = 0.0
-            current_day_start = next_day
         else:
             day_amount += rate
             if day_amount > DAILY_CAP:

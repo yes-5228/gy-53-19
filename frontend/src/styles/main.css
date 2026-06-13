@@ -337,6 +337,72 @@ th {
   padding: 8px 10px;
 }
 
+.settlement-section {
+  background: #ffffff;
+  border: 1px solid #dde6e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgb(30 50 42 / 8%);
+  overflow: hidden;
+}
+
+.settlement-section h3 {
+  margin: 0;
+  padding: 18px 18px 0;
+}
+
+.settlement-detail {
+  display: grid;
+  gap: 0;
+  padding: 14px 18px 18px;
+}
+
+.settlement-row {
+  align-items: center;
+  border-bottom: 1px solid #e5ece8;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+.settlement-row:last-child {
+  border-bottom: none;
+}
+
+.settlement-row span {
+  color: #52645d;
+  font-size: 14px;
+}
+
+.settlement-row span:last-child {
+  color: #16211d;
+  font-weight: 600;
+}
+
+.settlement-total {
+  background: #eef7f3;
+  border-radius: 6px;
+  margin-bottom: 4px;
+  padding: 12px 14px;
+}
+
+.settlement-total strong {
+  color: #135d47;
+  font-size: 22px;
+}
+
+.settlement-total span {
+  color: #135d47;
+  font-weight: 700;
+}
+
+.verify-pass span:last-child {
+  color: #146346;
+}
+
+.verify-fail span:last-child {
+  color: #a13724;
+}
+
 .error-text {
   color: #a13724;
 }

@@ -7,6 +7,7 @@ const spaces = ref([]);
 const orders = ref([]);
 const message = ref("");
 const quote = ref(null);
+const settlement = ref(null);
 const entryForm = reactive({
   plate_number: "",
   space_code: "",
@@ -19,6 +20,10 @@ const calcForm = reactive({
 const freeSpaces = computed(() => spaces.value.filter((space) => ["free", "reserved"].includes(space.status)));
 const parkingOrders = computed(() => orders.value.filter((order) => order.status === "parking"));
 
+function formatLocalTime(date) {
+  return date.toISOString().slice(0, 16);
+}
+
 async function loadData() {
   const [spaceData, orderData] = await Promise.all([parkingApi.getSpaces(), parkingApi.getOrders()]);
   spaces.value = spaceData.items;
@@ -28,6 +33,7 @@ async function loadData() {
 
 async function createEntry() {
   message.value = "";
+  settlement.value = null;
   try {
     await parkingApi.entry(entryForm);
     entryForm.plate_number = "";
@@ -39,12 +45,21 @@ async function createEntry() {
 }
 
 async function calculate() {
+  settlement.value = null;
   quote.value = await parkingApi.calculate(calcForm);
 }
 
 async function closeOrder(order) {
-  const result = await parkingApi.exit(order.id, { exit_time: new Date().toISOString().slice(0, 16) });
-  message.value = `${order.plate_number} 已结算，金额 ¥${result.amount}`;
+  settlement.value = null;
+  const exitTime = formatLocalTime(new Date());
+  const preCalc = await parkingApi.calculate({ entry_time: order.entry_time, exit_time: exitTime });
+  const result = await parkingApi.exit(order.id, { exit_time: exitTime });
+  settlement.value = { ...result, preCalcAmount: preCalc.amount };
+  if (result.amount === preCalc.amount) {
+    message.value = `${order.plate_number} 结算成功，金额 ¥${result.amount}`;
+  } else {
+    message.value = `${order.plate_number} 结算异常，试算 ¥${preCalc.amount}，实收 ¥${result.amount}`;
+  }
   await loadData();
 }
 
@@ -87,15 +102,53 @@ onMounted(loadData);
               夜间 {{ quote.night_rate }}元/小时 ({{ quote.night_start }}-{{ quote.night_end }})
             </p>
             <p class="rate-detail" v-if="quote.day_hours > 0 || quote.night_hours > 0">
-              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时</span>
+              <span v-if="quote.day_hours > 0">白天 {{ quote.day_hours }} 小时 × {{ quote.day_rate }}元</span>
               <span v-if="quote.day_hours > 0 && quote.night_hours > 0">，</span>
-              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时</span>
+              <span v-if="quote.night_hours > 0">夜间 {{ quote.night_hours }} 小时 × {{ quote.night_rate }}元</span>
               <span>（含免费 {{ quote.free_minutes }} 分钟）</span>
             </p>
           </div>
         </div>
       </form>
     </div>
+
+    <section v-if="settlement" class="settlement-section">
+      <h3>结算明细</h3>
+      <div class="settlement-detail">
+        <div class="settlement-row settlement-total">
+          <span>应收金额</span>
+          <strong>¥{{ settlement.amount }}</strong>
+        </div>
+        <div class="settlement-row">
+          <span>停车时长</span>
+          <span>{{ settlement.duration_hours }} 小时</span>
+        </div>
+        <div class="settlement-row">
+          <span>日间费率</span>
+          <span>{{ settlement.day_rate }}元/小时 ({{ settlement.night_end }}-{{ settlement.night_start }})</span>
+        </div>
+        <div class="settlement-row">
+          <span>日间计费</span>
+          <span>{{ settlement.day_hours }} 小时 × {{ settlement.day_rate }}元 = ¥{{ settlement.day_hours * settlement.day_rate }}</span>
+        </div>
+        <div class="settlement-row">
+          <span>夜间费率</span>
+          <span>{{ settlement.night_rate }}元/小时 ({{ settlement.night_start }}-{{ settlement.night_end }})</span>
+        </div>
+        <div class="settlement-row">
+          <span>夜间计费</span>
+          <span>{{ settlement.night_hours }} 小时 × {{ settlement.night_rate }}元 = ¥{{ settlement.night_hours * settlement.night_rate }}</span>
+        </div>
+        <div class="settlement-row">
+          <span>免费时长</span>
+          <span>{{ settlement.free_minutes }} 分钟</span>
+        </div>
+        <div class="settlement-row" :class="{ 'verify-pass': settlement.amount === settlement.preCalcAmount, 'verify-fail': settlement.amount !== settlement.preCalcAmount }">
+          <span>金额核验</span>
+          <span>{{ settlement.amount === settlement.preCalcAmount ? '试算与结算一致 ✓' : `试算 ¥${settlement.preCalcAmount} ≠ 结算 ¥${settlement.amount} ✗` }}</span>
+        </div>
+      </div>
+    </section>
 
     <section class="table-section">
       <h3>在场车辆</h3>

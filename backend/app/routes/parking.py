@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, request
 
 from ..database import get_connection, rows_to_dicts
-from ..services.billing import calculate_fee
+from ..services.billing import calculate_fee, normalize_datetime, format_datetime
 
 parking_bp = Blueprint("parking", __name__)
 
@@ -30,7 +30,7 @@ def create_entry():
         if space["status"] not in {"free", "reserved"}:
             return {"message": "车位当前不可入场"}, 409
 
-        entry_time = data.get("entry_time") or datetime.now().isoformat(timespec="minutes")
+        entry_time = format_datetime(normalize_datetime(data.get("entry_time") or format_datetime(datetime.now())))
         cur = conn.execute(
             """
             INSERT INTO parking_orders (plate_number, space_code, entry_time, status)
@@ -62,7 +62,7 @@ def calculate():
 @parking_bp.post("/exit/<int:order_id>")
 def close_order(order_id):
     data = request.get_json() or {}
-    exit_time = data.get("exit_time") or datetime.now().isoformat(timespec="minutes")
+    exit_time = format_datetime(normalize_datetime(data.get("exit_time") or format_datetime(datetime.now())))
 
     with get_connection() as conn:
         order = conn.execute("SELECT * FROM parking_orders WHERE id = ?", (order_id,)).fetchone()
@@ -90,4 +90,12 @@ def close_order(order_id):
         )
         row = conn.execute("SELECT * FROM parking_orders WHERE id = ?", (order_id,)).fetchone()
 
-    return dict(row)
+    result = dict(row)
+    result["day_rate"] = bill["day_rate"]
+    result["night_rate"] = bill["night_rate"]
+    result["day_hours"] = bill["day_hours"]
+    result["night_hours"] = bill["night_hours"]
+    result["night_start"] = bill["night_start"]
+    result["night_end"] = bill["night_end"]
+    result["free_minutes"] = bill["free_minutes"]
+    return result
